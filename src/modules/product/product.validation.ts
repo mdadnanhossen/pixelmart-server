@@ -166,38 +166,82 @@ export const createProductValidationSchema = z
   });
 
 // Product Query Validation
-export const productQueryValidationSchema = z
-  .object({
-    search: z.string().trim().optional(),
+//
+// Marketing/tracking parameters that must never fail query validation.
+// They carry no functional meaning (they only tag shared/campaign links),
+// so they are stripped BEFORE parsing — while `.strict()` keeps rejecting
+// every other unknown key and all functional parameters keep their exact
+// validation rules. Matching is case-insensitive (UTM_SOURCE == utm_source)
+// and applies to repeated/array values as well.
+export const TRACKING_QUERY_PARAMS = [
+  "utm_source",
+  "utm_medium",
+  "utm_campaign",
+  "utm_term",
+  "utm_content",
+] as const;
 
-    categoryId: z
-      .string()
-      .regex(/^[0-9a-fA-F]{24}$/, "Invalid category ID.")
-      .optional(),
+const trackingParamSet = new Set<string>(TRACKING_QUERY_PARAMS);
 
-    minPrice: z.coerce.number().finite().min(0).optional(),
+/**
+ * Returns a SHALLOW COPY of the query object without the tracking
+ * parameters. The original object (e.g. Express req.query) is never
+ * mutated; non-object input passes through untouched so zod can report
+ * its normal type error.
+ */
+export const stripTrackingParams = (data: unknown): unknown => {
+  if (typeof data !== "object" || data === null || Array.isArray(data)) {
+    return data;
+  }
 
-    maxPrice: z.coerce.number().finite().min(0).optional(),
+  const cleaned: Record<string, unknown> = {
+    ...(data as Record<string, unknown>),
+  };
 
-    sort: z
-      .enum(["newest", "price-low", "price-high"])
-      .default("newest"),
-
-    page: z.coerce.number().int().min(1).default(1),
-
-    limit: z.coerce.number().int().min(1).max(50).default(10),
-  })
-  .strict()
-  .refine(
-    (data) =>
-      data.minPrice === undefined ||
-      data.maxPrice === undefined ||
-      data.minPrice <= data.maxPrice,
-    {
-      message: "Minimum price cannot exceed maximum price.",
-      path: ["minPrice"],
+  for (const key of Object.keys(cleaned)) {
+    if (trackingParamSet.has(key.toLowerCase())) {
+      delete cleaned[key];
     }
-  );
+  }
+
+  return cleaned;
+};
+
+export const productQueryValidationSchema = z.preprocess(
+  stripTrackingParams,
+  z
+    .object({
+      search: z.string().trim().optional(),
+
+      categoryId: z
+        .string()
+        .regex(/^[0-9a-fA-F]{24}$/, "Invalid category ID.")
+        .optional(),
+
+      minPrice: z.coerce.number().finite().min(0).optional(),
+
+      maxPrice: z.coerce.number().finite().min(0).optional(),
+
+      sort: z
+        .enum(["newest", "price-low", "price-high"])
+        .default("newest"),
+
+      page: z.coerce.number().int().min(1).default(1),
+
+      limit: z.coerce.number().int().min(1).max(50).default(10),
+    })
+    .strict()
+    .refine(
+      (data) =>
+        data.minPrice === undefined ||
+        data.maxPrice === undefined ||
+        data.minPrice <= data.maxPrice,
+      {
+        message: "Minimum price cannot exceed maximum price.",
+        path: ["minPrice"],
+      }
+    )
+);
 
 export type CreateProductInput = z.infer<
   typeof createProductValidationSchema
@@ -215,17 +259,21 @@ const productStatusSchema = z.enum([
 ]);
 
 // Admin: Product list query validation (status filter + pagination + search)
-export const adminProductQueryValidationSchema = z
-  .object({
-    status: productStatusSchema.optional(),
+// Same tracking-parameter tolerance as the public query schema above.
+export const adminProductQueryValidationSchema = z.preprocess(
+  stripTrackingParams,
+  z
+    .object({
+      status: productStatusSchema.optional(),
 
-    search: z.string().trim().max(120, "Search term cannot exceed 120 characters.").optional(),
+      search: z.string().trim().max(120, "Search term cannot exceed 120 characters.").optional(),
 
-    page: z.coerce.number().int().min(1).default(1),
+      page: z.coerce.number().int().min(1).default(1),
 
-    limit: z.coerce.number().int().min(1).max(50).default(12),
-  })
-  .strict();
+      limit: z.coerce.number().int().min(1).max(50).default(12),
+    })
+    .strict()
+);
 
 export type AdminProductQueryInput = z.infer<
   typeof adminProductQueryValidationSchema

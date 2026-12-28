@@ -6,6 +6,22 @@ import { APIError } from "better-auth/api";
 import { ObjectId } from "mongodb";
 import { client, db } from "./mongodb.js";
 import env from "./env.js";
+import { parseOrigins } from "../utils/origins.js";
+
+// cookie support for deployments where the frontend and this
+// backend sit on DIFFERENT sites. `vercel.app` is on the Public Suffix
+// List, so https://<client>.vercel.app and https://<server>.vercel.app
+// are cross-site: browsers omit SameSite=Lax cookies from credentialed
+// cross-site fetches and get-session would always return null even with
+// correct CORS headers. SameSite=None is only valid together with the
+// Secure attribute, which Better Auth enables for https baseURLs — so it
+// is applied only when BETTER_AUTH_URL is https. Local http development
+// (localhost:3000 -> localhost:5000, same-site) keeps the default
+// SameSite=Lax behaviour completely unchanged.
+const advanced =
+  env.BETTER_AUTH_URL.startsWith("https://")
+    ? { defaultCookieAttributes: { sameSite: "none" as const } }
+    : {};
 
 
 export const auth = betterAuth({
@@ -101,10 +117,12 @@ export const auth = betterAuth({
     }),
   ],
 
-  trustedOrigins: [
-    ...env.CLIENT_URL.split(",")
-      .map((origin) => origin.trim())
-      .filter(Boolean),
-    env.BETTER_AUTH_URL,
-  ],
+  advanced,
+
+  // Browser origins allowed to talk to the auth endpoints (Better Auth
+  // rejects state-changing requests from anything else with 403
+  // INVALID_ORIGIN). Built from the SAME canonical origin list as the CORS
+  // middleware in app.ts — shared parseOrigins() guarantees the two layers
+  // can never disagree — and BETTER_AUTH_URL's own origin is trusted too.
+  trustedOrigins: parseOrigins(env.CLIENT_URL, env.BETTER_AUTH_URL),
 });

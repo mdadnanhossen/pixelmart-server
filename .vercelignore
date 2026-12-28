@@ -1,0 +1,5 @@
+# Keep local secrets and non-runtime artifacts out of deployments.
+.env
+.env.*
+dist
+tests

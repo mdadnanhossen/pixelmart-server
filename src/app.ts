@@ -11,6 +11,7 @@ import router from "./routes/index.js";
 import { UploadRoutes } from "./modules/upload/upload.route.js";
 import { StripeWebhookRoutes } from "./modules/webhook/webhook.route.js";
 import globalErrorHandler from "./middlewares/globalErrorHandler.js";
+import { parseOrigins } from "./utils/origins.js";
 
 const app: Application = express();
 
@@ -23,15 +24,44 @@ const app: Application = express();
 // this: they are built from env.PUBLIC_API_URL.
 app.set("trust proxy", 1);
 
-// Allowed browser origins (comma-separated in CLIENT_URL)
-const allowedOrigins = env.CLIENT_URL.split(",")
-  .map((origin) => origin.trim())
-  .filter(Boolean);
+// Allowed browser origins: comma-separated entries in CLIENT_URL, e.g.
+// "https://my-app.vercel.app,http://localhost:3000". Each entry is
+// canonicalized to a real Origin (scheme://host[:port] — no trailing
+// slash, path, quotes or whitespace) so it always matches the Origin
+// header browsers actually send; matching is done on that canonical form.
+const allowedOrigins = parseOrigins(env.CLIENT_URL);
 
+if (allowedOrigins.length === 0) {
+  // Fail fast: with no usable origin the cors package would silently send
+  // NO Access-Control-Allow-Origin header on every response and every
+  // browser request would fail at runtime with an opaque CORS error.
+  console.error(
+    'CLIENT_URL must contain at least one full http(s) origin, e.g. "https://my-app.vercel.app" (comma-separated to allow several).'
+  );
+  process.exit(1);
+}
+
+console.log(`CORS allowed origins: ${allowedOrigins.join(", ")}`);
+
+// CORS is deliberately the FIRST middleware:
+//  - it answers every OPTIONS preflight itself with 204 + the CORS
+//    headers, short-circuiting BEFORE Better Auth and all API routes
+//    mounted below, and
+//  - it attaches Access-Control-Allow-Origin / Allow-Credentials to every
+//    other response as well.
+// `origin` is an explicit allow-list — never "*", which browsers refuse
+// to combine with credentials (requirement: no wildcard + credentials) —
+// and `credentials: true` lets the browser send the Better Auth session
+// cookie cross-origin.
 app.use(
   cors({
     origin: allowedOrigins,
     credentials: true,
+    methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    // `allowedHeaders` is intentionally omitted: the cors package then
+    // reflects the browser's Access-Control-Request-Headers, so every
+    // header Better Auth or the API needs is allowed without keeping a
+    // second hand-maintained list that could drift out of sync.
   })
 );
 
