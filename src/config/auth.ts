@@ -8,7 +8,7 @@ import { client, db } from "./mongodb.js";
 import env from "./env.js";
 import { parseOrigins } from "../utils/origins.js";
 
-// cookie support for deployments where the frontend and this
+// deployments where the frontend and this
 // backend sit on DIFFERENT sites. `vercel.app` is on the Public Suffix
 // List, so https://<client>.vercel.app and https://<server>.vercel.app
 // are cross-site: browsers omit SameSite=Lax cookies from credentialed
