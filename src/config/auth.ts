@@ -11,7 +11,7 @@ import { parseOrigins } from "../utils/origins.js";
 
 
 
-// are cross-site: browsers omit SameSite=Lax cookies from credentialed
+
 // cross-site fetches and get-session would always return null even with
 // correct CORS headers. SameSite=None is only valid together with the
 // Secure attribute, which Better Auth enables for https baseURLs — so it
