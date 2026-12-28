@@ -2,7 +2,7 @@
 import env from "./env.js";
 
 /**
- * SSLCommerz configuration (Bangladesh gateway, settles in BDT).
+ 
  *
  * Sandbox and live environments have separate base URLs and separate store
  * credentials — selected via SSLCOMMERZ_SANDBOX (default: sandbox).
