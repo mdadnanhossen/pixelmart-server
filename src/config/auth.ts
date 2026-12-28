@@ -9,7 +9,7 @@ import env from "./env.js";
 import { parseOrigins } from "../utils/origins.js";
 
 
-// backend sit on DIFFERENT sites. `vercel.app` is on the Public Suffix
+// DIFFERENT sites. `vercel.app` is on the Public Suffix
 // List, so https://<client>.vercel.app and https://<server>.vercel.app
 // are cross-site: browsers omit SameSite=Lax cookies from credentialed
 // cross-site fetches and get-session would always return null even with
