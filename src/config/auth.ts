@@ -10,7 +10,7 @@ import { parseOrigins } from "../utils/origins.js";
 
 
 
-// List, so https://<client>.vercel.app and https://<server>.vercel.app
+
 // are cross-site: browsers omit SameSite=Lax cookies from credentialed
 // cross-site fetches and get-session would always return null even with
 // correct CORS headers. SameSite=None is only valid together with the
